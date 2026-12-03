@@ -186,17 +186,58 @@ class JavdoeProvider : MainAPI() {
      *
      * The section list comes from the sk- and fc- prefixed id pairs in the shell markup.
      */
-    private val sections = listOf("watched", "engsub", "bigtit", "titfuk", "mature", "javhd")
+    /** Kind of homepage source: an ajax section, a category page, or a tag page. */
+    private enum class HomeKind { AJAX_SECTION, CATEGORY_VIDEOS, TAG_BROWSE }
 
-    /** Row title for each section id, so the home screen reads as a category header. */
-    private val sectionTitles = mapOf(
-        "watched" to "Paling Banyak Ditonton",
-        "engsub" to "English Subbed",
-        "bigtit" to "Big Tit",
-        "titfuk" to "Tit Fuk",
-        "mature" to "Mature",
-        "javhd" to "JAV HD"
+    /** One requested homepage category: display title + how to fetch its list. */
+    private data class HomeSource(val title: String, val kind: HomeKind, val value: String)
+
+    /**
+     * Requested homepage categories. Titles are exactly as asked.
+     *
+     *   jav uploaded today -> ajax section `watched` (site calls it "Jav Uploaded Today")
+     *   most populer jav   -> ajax section `recent`  (site calls it "Most Popular Jav")
+     *   reducing mosaic    -> /risky-mosaic/  (javdoe's only mosaic category; /reducing-mosaic/ 404,
+     *                         and there is no ajax `reducing-mosaic` section)
+     *   married woman      -> /married-woman/
+     *   mature women       -> /mature-woman/  (site calls it "Mature Woman")
+     *   uncencored         -> /tag/uncensored/ (site's Uncensored tag; /uncensored/ 404)
+     *   jav sub            -> ajax section `engsub` (site calls it "Eng jav sub"; /jav-sub/ 404)
+     *
+     * Sections `watched`/`recent`/`engsub` load via `?ajax=fp_section&s=`; category pages load
+     * via `?ajax=category_videos`; tag pages load via `?ajax=browse_videos`. Category/tag slugs
+     * are read from the request path, so no extra query parameter is needed.
+     */
+    private val homepageSources = listOf(
+        HomeSource("jav uploaded today", HomeKind.AJAX_SECTION, "watched"),
+        HomeSource("most populer jav", HomeKind.AJAX_SECTION, "recent"),
+        HomeSource("reducing mosaic", HomeKind.CATEGORY_VIDEOS, "$base/risky-mosaic/"),
+        HomeSource("married woman", HomeKind.CATEGORY_VIDEOS, "$base/married-woman/"),
+        HomeSource("mature women", HomeKind.CATEGORY_VIDEOS, "$base/mature-woman/"),
+        HomeSource("uncencored", HomeKind.TAG_BROWSE, "$base/tag/uncensored/"),
+        HomeSource("jav sub", HomeKind.AJAX_SECTION, "engsub"),
     )
+
+    /** Fetch one homepage source's list. */
+    private suspend fun homeSourcePosts(src: HomeSource): List<SearchResponse> = when (src.kind) {
+        HomeKind.AJAX_SECTION -> sectionPosts(src.value)
+        HomeKind.CATEGORY_VIDEOS -> categoryPosts(src.value, "category_videos")
+        HomeKind.TAG_BROWSE -> categoryPosts(src.value, "browse_videos")
+    }
+
+    /**
+     * A category or tag page: append `?ajax=<kind>` to the page URL (slug is read from the path),
+     * read the JSON "html" fragment, and parse `li[id^=video-]` cards with [toSearchFromList].
+     */
+    private suspend fun categoryPosts(url: String, ajax: String): List<SearchResponse> {
+        val sep = if (url.contains("?")) "&" else "?"
+        val body = getText("$url${sep}ajax=$ajax") ?: return emptyList()
+        val doc = listingFragment(body)
+        val items = doc.select("li[id^=video-]").mapNotNull { it.toSearchFromList() }
+        items.forEach { seen.add(it.url) }
+        Log.d(TAG, "category $url -> ${items.size} items")
+        return items
+    }
 
     /**
      * One section, all of it.
@@ -321,7 +362,7 @@ class JavdoeProvider : MainAPI() {
         // endpoint has no second page. From page 2 on the feed continues with the site's archive,
         // one archive page per scroll step.
         val rows = if (page <= 1) {
-            sections.map { s -> HomePageList(sectionTitles[s] ?: s, sectionPosts(s), false) }
+            homepageSources.map { s -> HomePageList(s.title, homeSourcePosts(s), false) }
         } else {
             val items = archivePosts(page)
             if (items.isEmpty()) emptyList()
@@ -522,17 +563,14 @@ class JavdoeProvider : MainAPI() {
         Log.d(TAG, "${list.size} server url(s) from ${serverButtons.size} buttons")
         list.forEachIndexed { i, u -> Log.d(TAG, "SRV[$i] $u") }
 
+        // GET ALL LINKS: every server is tried and every usable stream is collected; nothing stops
+        // at the first working host. The site offers ~6 stream buttons per post (each a different
+        // host, several base64-wrapped), so we gather across ALL of them, then forward every
+        // distinct link. (Earlier builds `return true` after the first usable server and dropped
+        // the rest.) Verdicts are applied BEFORE forwarding - only well-formed streams reach
+        // callback(); a server that produces nothing usable just contributes nothing.
+        val allLinks = java.util.concurrent.CopyOnWriteArrayList<ExtractorLink>()
         for (url in list) {
-            // Every server gets a turn: one dead host must not end the attempt, and the callback
-            // is wrapped per server so the urls that server produced can be judged BEFORE any of
-            // them is handed to the player.
-            //
-            // That order matters. v22 and v23 both forwarded to callback() first and only then
-            // checked the result, so the check could never block anything - the player was handed
-            // cdn.streamcash.to/videos/#69oyoa/index.m3u8 regardless of what the verdict said.
-            // The check was advisory. Now the emitted urls are collected, judged, and only the
-            // survivors are forwarded; a server that produced nothing usable passes nothing on and
-            // the search moves to the next host.
             val emitted = java.util.concurrent.CopyOnWriteArrayList<ExtractorLink>()
             val wrap: (ExtractorLink) -> Unit = { link ->
                 emitted.add(link)
@@ -557,48 +595,49 @@ class JavdoeProvider : MainAPI() {
                 // on its own terms, and the fuzzy fallback specifically has to be refused, because
                 // it is exactly the thing that invented that url. Check emitted FIRST and keep the
                 // whole try only if the extractor actually handed over a real, well-formed url.
-                if (loadExtractor(url, data, subtitleCallback, wrap) && emitted.isNotEmpty()) {
-                    if (forwardUsable(emitted, callback)) return true
-                    Log.e(TAG, "builtin gave unusable urls for $url -> falling through")
-                }
-
+                // No built-in won / produced; fall back to the Byse/ystream shape for /e/<code> /v/<code>.
+                loadExtractor(url, data, subtitleCallback, wrap)
                 if (isByseShaped(url)) {
                     YstreamExtractor().getUrl(url, data, subtitleCallback, wrap)
-                    if (emitted.isNotEmpty() && forwardUsable(emitted, callback)) return true
                 }
 
-                Log.e(TAG, "no link from $url")
+                collectUsable(emitted, allLinks)
+                if (emitted.isEmpty()) Log.e(TAG, "no link from $url")
             } catch (e: Exception) {
                 Log.e(TAG, "server failed $url: ${e.message}")
             }
         }
-        return false
-    }
 
-    /**
-     * Judges one server's collected links and forwards the survivors to the real callback.
-     *
-     * Returns true when at least one link was passed on, which is what tells loadLinks this server
-     * is done. Links are only forwarded after the verdict, never before - see the loop above.
-     */
-    private fun forwardUsable(
-        emitted: List<ExtractorLink>,
-        callback: (ExtractorLink) -> Unit
-    ): Boolean {
-        val good = emitted.filter { usableStreamUrl(it.url) }
-        if (good.isEmpty()) {
-            Log.e(TAG, "  rejected ${emitted.size} link(s): " +
-                emitted.joinToString(" ; ") { "${it.name}=${it.url}" })
-            return false
-        }
-        good.forEach { link ->
+        val unique = allLinks.distinctBy { it.url }
+        Log.d(TAG, "${unique.size} distinct usable link(s) from ${list.size} server(s); forwarding ALL")
+        unique.forEach { link ->
             Log.d(TAG, "  ACCEPT ${link.name} ${link.type} ${link.url}")
             callback(link)
         }
+        return unique.isNotEmpty()
+    }
+
+    /**
+     * Filters one server's collected links for well-formedness and appends survivors to [out].
+     * Unusable links are dropped (and logged); nothing is forwarded to the player here - that
+     * happens once, after every server has been tried. See [usableStreamUrl].
+     */
+    private fun collectUsable(
+        emitted: List<ExtractorLink>,
+        out: MutableList<ExtractorLink>
+    ) {
+        val good = emitted.filter { usableStreamUrl(it.url) }
+        if (good.isEmpty()) {
+            if (emitted.isNotEmpty()) {
+                Log.e(TAG, "  rejected ${emitted.size} link(s): " +
+                    emitted.joinToString(" ; ") { "${it.name}=${it.url}" })
+            }
+            return
+        }
+        out.addAll(good)
         if (good.size < emitted.size) {
             Log.d(TAG, "  dropped ${emitted.size - good.size} of ${emitted.size} link(s) as unusable")
         }
-        return true
     }
 
     /**

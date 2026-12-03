@@ -56,16 +56,16 @@
     "name": "FilmSemi"
   },
   {
-    "fileHash": "sha256-7iS1nqhtEFnA00MIEzV4GDlK1UMl7oo3AwAMePZt4ac=",
+    "fileHash": "sha256-SoidLOFSDmUHeE4CowAaA8OFDe4oB2vDL8iRUQimCGg=",
     "apiVersion": 1,
     "repositoryUrl": "https://github.com/diioradhitya/CS3xHermesAdult",
-    "fileSize": 53746,
+    "fileSize": 56692,
     "status": 2,
     "language": "id",
     "authors": [
       "Dio R"
     ],
-    "version": 26,
+    "version": 27,
     "internalName": "JavdoeProvider",
     "description": "Javdoe (javdoe.sh) — Indonesian adult streaming",
     "url": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/JavdoeProvider.cs3",
