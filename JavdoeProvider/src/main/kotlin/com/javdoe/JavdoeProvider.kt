@@ -595,9 +595,12 @@ class JavdoeProvider : MainAPI() {
                 // on its own terms, and the fuzzy fallback specifically has to be refused, because
                 // it is exactly the thing that invented that url. Check emitted FIRST and keep the
                 // whole try only if the extractor actually handed over a real, well-formed url.
-                // No built-in won / produced; fall back to the Byse/ystream shape for /e/<code> /v/<code>.
+                // Built-in wins; only fall back to Byse when built-in produced nothing usable
+                // (avoids hijacking Playmogo/StreamTape). BUT never return early - keep collecting
+                // from every other server too.
                 loadExtractor(url, data, subtitleCallback, wrap)
-                if (isByseShaped(url)) {
+                val builtinUsable = emitted.any { usableStreamUrl(it.url) }
+                if (isByseShaped(url) && !builtinUsable) {
                     YstreamExtractor().getUrl(url, data, subtitleCallback, wrap)
                 }
 
