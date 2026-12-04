@@ -8,5 +8,6 @@ import com.lagradost.cloudstream3.plugins.Plugin
 class IndojavProviderPlugin : Plugin() {
     override fun load(context: Context) {
         registerMainAPI(IndojavProvider())
+        registerExtractorAPI(VidaraExtractor())
     }
 }

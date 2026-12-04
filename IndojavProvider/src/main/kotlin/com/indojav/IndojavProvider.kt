@@ -108,23 +108,33 @@ class IndojavProvider : MainAPI() {
         )
         val title = titleCandidates.firstOrNull { it != null } ?: return null
 
-        // Collect poster
+        // Collect poster (image may be inside the anchor or elsewhere in the card)
         val img = link.selectFirst("img") ?: selectFirst("img")
         var poster = ""
         if (img != null) {
-            poster = img.attr("data-src")
-                .ifBlank { img.attr("data-lazy-src") }
-                .ifBlank { img.attr("data-original") }
-                .ifBlank { img.attr("src") }
-                .trim()
+            // jsoup attr() returns "" when not present; prefer lazy-loading attrs, then src
+            val raw = listOf("data-src", "data-lazy-src", "data-original", "src", "srcset")
+                .mapNotNull { attr ->
+                    img.attr(attr).trim().takeIf { it.isNotBlank() }
+                }
+                .firstOrNull().orEmpty()
+            // srcset can contain "url width, url2 width2"; take the first url
+            poster = raw.substringBefore(",").substringBefore(" ").trim()
         }
-        val fullPoster = if (poster.startsWith("http")) poster else ""
+        // Make poster absolute against the provider base
+        val fullPoster = when {
+            poster.isBlank() -> ""
+            poster.startsWith("http") -> poster
+            poster.startsWith("//") -> "https:$poster"
+            poster.startsWith("/") -> "$mainUrl$poster"
+            else -> "$mainUrl/$poster"
+        }
 
         // Dedupe
         if (!seen.add(url)) return null
 
         return newMovieSearchResponse(title, url, TvType.NSFW) {
-            if (fullPoster.isNotBlank()) posterUrl = fullPoster
+            if (fullPoster.isNotBlank()) this.posterUrl = fullPoster
         }
     }
 
@@ -269,22 +279,22 @@ class IndojavProvider : MainAPI() {
         Log.d(TAG, "${usable.size} server url(s) found on detail page")
         usable.forEachIndexed { i, u -> Log.d(TAG, "SRV[$i] $u") }
 
-        // Forward every server url as a separate link
+        // Route each server url through loadExtractor so registered extractors
+        // (this plugin's VidaraExtractor + CloudStream built-ins for
+        // streamtape.com / doodstream.com / ...) resolve it to a real stream.
+        var producedAny = false
         usable.forEachIndexed { i, url ->
-            callback(
-                newExtractorLink(
-                    source = name,
-                    name = "${name} Server #${i + 1}",
-                    url = url,
-                    type = ExtractorLinkType.VIDEO
-                ) {
-                    this.referer = mainUrl
-                    this.headers = baseHeaders
+            try {
+                loadExtractor(url, mainUrl, subtitleCallback) { link ->
+                    producedAny = true
+                    callback(link)
                 }
-            )
+            } catch (e: Exception) {
+                Log.e(TAG, "extractor failed for SRV[$i] $url: ${e.message}")
+            }
         }
 
-        return true
+        return producedAny
     }
 
     companion object {
