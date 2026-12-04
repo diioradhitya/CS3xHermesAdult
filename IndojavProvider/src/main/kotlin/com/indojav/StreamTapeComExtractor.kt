@@ -61,14 +61,59 @@ class StreamTapeComExtractor : ExtractorApi() {
             Log.e(TAG, "could not rebuild get_video URL for $id"); return
         }
 
-        Log.d(TAG, "resolved $id -> ${media.take(80)}...")
+        // CRITICAL: `...&stream=1` answers **302** to a signed
+        // `https://<node>.tapecontent.net/...mp4`. The Android player
+        // (`MediaHTTPConnection`) was handed `streamtape.com/get_video?...` and
+        // `SocketTimeoutException: failed to connect to streamtape.com ... port 443`
+        // (error 2001 source error). Resolve the 302 OURSELVES and emit the FINAL
+        // `tapecontent.net` mp4 so the player never connects to streamtape.com.
+        val finalUrl = followRedirect(media, refererPage, base) ?: media
+
+        Log.d(TAG, "resolved $id -> ${finalUrl.take(80)}...")
 
         callback(
-            newExtractorLink(name, name, media, INFER_TYPE) {
+            newExtractorLink(name, name, finalUrl, INFER_TYPE) {
                 this.referer = refererPage
                 this.headers = mapOf("User-Agent" to USER_AGENT, "Referer" to refererPage)
             }
         )
+    }
+
+    /**
+     * Follows the `get_video?...&stream=1` 302 (Location -> tapecontent.net mp4)
+     * without downloading the body. Returns the absolute final URL, or null to
+     * let caller fall back to [url]. Uses a non-following OkHttp call on Dispatchers.IO.
+     */
+    private suspend fun followRedirect(url: String, referer: String, base: String): String? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val client = okhttp3.OkHttpClient.Builder()
+                    .followRedirects(false).followSslRedirects(false).build()
+                val req = okhttp3.Request.Builder().url(url)
+                    .header("User-Agent", USER_AGENT)
+                    .header("Referer", referer)
+                    .header("Accept", "*/*")
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    val loc = resp.header("Location")
+                    when {
+                        !loc.isNullOrBlank() -> absolutize(loc.trim(), base)
+                        resp.isSuccessful -> url
+                        else -> null
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "followRedirect failed: ${e.message}")
+                null
+            }
+        }
+
+    /** Resolve a possibly relative Location against the request base. */
+    private fun absolutize(loc: String, base: String): String = when {
+        loc.startsWith("http://") || loc.startsWith("https://") -> loc
+        loc.startsWith("//") -> "https:$loc"
+        loc.startsWith("/") -> base + loc
+        else -> base + "/" + loc
     }
 
     /**
