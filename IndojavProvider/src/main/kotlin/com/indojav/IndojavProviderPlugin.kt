@@ -9,5 +9,6 @@ class IndojavProviderPlugin : Plugin() {
     override fun load(context: Context) {
         registerMainAPI(IndojavProvider())
         registerExtractorAPI(VidaraExtractor())
+        registerExtractorAPI(StreamTapeComExtractor())
     }
 }

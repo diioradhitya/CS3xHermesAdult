@@ -84,6 +84,17 @@ class IndojavProvider : MainAPI() {
         } else u
     }
 
+    /**
+     * DoodStream redirects `doodstream.com/e/<id>` -> `playmogo.com/e/<id>`
+     * (measured: 302 to playmogo). Playmogo is a DoodStream clone and CloudStream
+     * ships a `Playmogo` extractor; routing `doodstream.com` -> `playmogo.com`
+     * sends the embed to that built-in and avoids `doodstream.com` serving a
+     * Cloudflare challenge that blocks the raw `DoodstreamCom` extractor.
+     */
+    private fun normalizeServerUrl(u: String): String =
+        u.replace("://doodstream.com/", "://playmogo.com/")
+            .replace("://www.doodstream.com/", "://playmogo.com/")
+
     /** Perf: cache fetched documents so load() + loadLinks() don't re-fetch the same URL. */
     private val docCache = java.util.concurrent.ConcurrentHashMap<String, org.jsoup.nodes.Document>()
 
@@ -309,7 +320,10 @@ class IndojavProvider : MainAPI() {
             }
         }
 
-        val usable = serverUrls.filter { it.startsWith("http") && !it.contains("indojav.video") }
+        val usable = serverUrls
+            .filter { it.startsWith("http") && !it.contains("indojav.video") }
+            .map { normalizeServerUrl(it) }
+            .distinct()
         if (usable.isEmpty()) {
             Log.e(TAG, "no video player url found on $data")
             return false
