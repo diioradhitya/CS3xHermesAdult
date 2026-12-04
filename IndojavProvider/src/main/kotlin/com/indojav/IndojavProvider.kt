@@ -344,9 +344,17 @@ class IndojavProvider : MainAPI() {
             val deferreds = usable.mapIndexed { i, url ->
                 async {
                     try {
-                        loadExtractor(url, mainUrl, subtitleCallback) { link ->
+                        val wrap: (ExtractorLink) -> Unit = { link ->
                             produced.set(true)
                             emitted.add(link)
+                        }
+                        if (isStreamtape(url)) {
+                            // Call OUR StreamTape extractor directly: CloudStream also ships a
+                            // built-in `StreamTape` for streamtape.com, which would otherwise be
+                            // picked first by loadExtractor and emit the broken source (error 2001).
+                            StreamTapeComExtractor().getUrl(url, mainUrl, subtitleCallback, wrap)
+                        } else {
+                            loadExtractor(url, mainUrl, subtitleCallback, wrap)
                         }
                     } catch (e: Exception) {
                         Log.e(TAG, "extractor failed for SRV[$i] $url: ${e.message}")
@@ -359,6 +367,9 @@ class IndojavProvider : MainAPI() {
         emitted.distinctBy { it.url }.forEach { callback(it) }
         return produced.get()
     }
+
+    private fun isStreamtape(u: String): Boolean =
+        u.contains("streamtape", ignoreCase = true)
 
     companion object {
         private const val TAG = "Indojav"
