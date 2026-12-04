@@ -300,10 +300,10 @@
     "iconUrl": "https://bokep31.study/wp-content/uploads/2024/03/cropped-cropped-android-chrome-512x512-1-180x180-1-192x192.png"
   },
   {
-    "fileHash": "sha256-mh7y3cwwjXOChkbaHdJXwGqgEQMXagzsiNor6FssSsI=",
+    "fileHash": "sha256-DfF8zhFvNNdcMiWBcdtdqgsNsFA72aPH/Wq2LqCQ5io=",
     "apiVersion": 1,
     "repositoryUrl": "https://github.com/diioradhitya/CS3xHermesAdult",
-    "fileSize": 22962,
+    "fileSize": 22872,
     "status": 2,
     "language": "id",
     "authors": [
@@ -312,7 +312,7 @@
     "tvTypes": [
       "NSFW"
     ],
-    "version": 4,
+    "version": 5,
     "internalName": "IndojavProvider",
     "description": "Indojav (indojav.video) \u2014 Indonesian adult streaming",
     "url": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/IndojavProvider.cs3",

@@ -39,8 +39,6 @@ class IndojavProvider : MainAPI() {
         "Accept-Language" to "id-ID,id;q=0.9,en;q=0.8"
     )
 
-    private val seen: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet())
-
     /** Homepage source definition: display title + fetch URL */
     private data class HomeSource(val title: String, val url: String)
 
@@ -120,6 +118,8 @@ class IndojavProvider : MainAPI() {
             link.selectFirst(".mini-title")?.text()?.trim()?.takeIf { it.isNotBlank() },
             selectFirst(".grid-title")?.text()?.trim()?.takeIf { it.isNotBlank() },
             selectFirst(".mini-title")?.text()?.trim()?.takeIf { it.isNotBlank() },
+            selectFirst(".item-title")?.text()?.trim()?.takeIf { it.isNotBlank() },
+            link.selectFirst("h3")?.text()?.trim()?.takeIf { it.isNotBlank() },
             link.selectFirst("b")?.text()?.trim()?.takeIf { it.isNotBlank() },
             link.selectFirst("img")?.attr("alt")?.trim()?.takeIf { it.isNotBlank() },
             link.text()?.trim()?.takeIf { it.isNotBlank() }
@@ -148,9 +148,6 @@ class IndojavProvider : MainAPI() {
             else -> "$mainUrl/$poster"
         })
 
-        // Dedupe
-        if (!seen.add(url)) return null
-
         return newMovieSearchResponse(title, url, TvType.NSFW) {
             if (fullPoster.isNotBlank()) {
                 this.posterUrl = fullPoster
@@ -171,7 +168,7 @@ class IndojavProvider : MainAPI() {
     private fun org.jsoup.nodes.Document.parseVideoList(): List<SearchResponse> {
         val items = mutableListOf<SearchResponse>()
 
-        // Pattern 1: .grid-item (tag pages, /jav-sub-indo)
+        // Pattern 1: .grid-item (/jav-sub-indo + grid-film pages)
         select(".grid-item").forEach { card ->
             card.toSearch()?.let { items.add(it) }
         }
@@ -181,8 +178,8 @@ class IndojavProvider : MainAPI() {
             card.toSearch()?.let { items.add(it) }
         }
 
-        // Pattern 3: .grid-item with different structure (detail page "New Update")
-        select("div.grid-item").forEach { card ->
+        // Pattern 3: .item-card (tag pages /tag?q=...)
+        select(".item-card").forEach { card ->
             card.toSearch()?.let { items.add(it) }
         }
 
@@ -209,9 +206,7 @@ class IndojavProvider : MainAPI() {
     /** Fetch posts from a category URL (homepage or tag page). */
     private suspend fun fetchCategoryPosts(url: String): List<SearchResponse> {
         val doc = get(url) ?: return emptyList()
-        val items = doc.parseVideoList()
-        items.forEach { seen.add(it.url) }
-        return items
+        return doc.parseVideoList()
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
