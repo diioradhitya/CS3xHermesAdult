@@ -65,6 +65,24 @@ class IndojavProvider : MainAPI() {
         else -> "$mainUrl/$href"
     }
 
+    /**
+     * Option A: WordPress image hosts (cumakentang1.wordpress.com,
+     * imageswap.wordpress.com, ...) return HTTP 403 to CloudStream's Coil
+     * loader in-app (200 via plain curl, but blocked for the app). Route
+     * `*.wordpress.com` images through WordPress Photon CDN `i0.wp.com`,
+     * which serves a cached 200 copy. Non-wordpress hosts are unchanged.
+     */
+    private fun rewriteCdn(u: String): String {
+        if (u.isBlank()) return u
+        val host = try {
+            java.net.URI(u).host.orEmpty()
+        } catch (e: Exception) { "" }
+        val isWp = host == "wordpress.com" || host.endsWith(".wordpress.com")
+        return if (isWp) {
+            "https://i0.wp.com/" + u.removePrefix("https://").removePrefix("http://")
+        } else u
+    }
+
     /** Fetch a document with standard headers. */
     private suspend fun get(url: String, referer: String = "$mainUrl/"): org.jsoup.nodes.Document? = try {
         Log.d(TAG, "GET $url")
@@ -121,14 +139,14 @@ class IndojavProvider : MainAPI() {
             // srcset can contain "url width, url2 width2"; take the first url
             poster = raw.substringBefore(",").substringBefore(" ").trim()
         }
-        // Make poster absolute against the provider base
-        val fullPoster = when {
+        // Make poster absolute against the provider base, then Option A CDN rewrite
+        val fullPoster = rewriteCdn(when {
             poster.isBlank() -> ""
             poster.startsWith("http") -> poster
             poster.startsWith("//") -> "https:$poster"
             poster.startsWith("/") -> "$mainUrl$poster"
             else -> "$mainUrl/$poster"
-        }
+        })
 
         // Dedupe
         if (!seen.add(url)) return null
@@ -237,7 +255,7 @@ class IndojavProvider : MainAPI() {
 
         // loadLinks will read the video player from this same URL
         return newMovieLoadResponse(title, url, TvType.NSFW, url) {
-            if (!poster.isNullOrBlank() && poster.startsWith("http")) posterUrl = poster
+            if (!poster.isNullOrBlank() && poster.startsWith("http")) posterUrl = rewriteCdn(poster)
             if (!plot.isNullOrBlank()) this.plot = plot
             this.tags = tags
         }
