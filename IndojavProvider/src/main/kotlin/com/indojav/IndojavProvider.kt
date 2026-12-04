@@ -2,6 +2,9 @@ package com.indojav
 
 import android.util.Log
 import com.lagradost.cloudstream3.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
 import com.lagradost.cloudstream3.utils.*
 import org.jsoup.nodes.Element
 import java.net.URLEncoder
@@ -81,15 +84,23 @@ class IndojavProvider : MainAPI() {
         } else u
     }
 
+    /** Perf: cache fetched documents so load() + loadLinks() don't re-fetch the same URL. */
+    private val docCache = java.util.concurrent.ConcurrentHashMap<String, org.jsoup.nodes.Document>()
+
     /** Fetch a document with standard headers. */
-    private suspend fun get(url: String, referer: String = "$mainUrl/"): org.jsoup.nodes.Document? = try {
-        Log.d(TAG, "GET $url")
-        val doc = app.get(url, headers = baseHeaders + ("Referer" to referer)).document
-        Log.d(TAG, "GET $url -> ok (${doc.title().take(60)})")
-        doc
-    } catch (e: Exception) {
-        Log.e(TAG, "GET $url failed: ${e.message}")
-        null
+    private suspend fun get(url: String, referer: String = "$mainUrl/"): org.jsoup.nodes.Document? {
+        docCache[url]?.let { return it }
+        return try {
+            Log.d(TAG, "GET $url")
+            val doc = app.get(url, headers = baseHeaders + ("Referer" to referer)).document
+            Log.d(TAG, "GET $url -> ok (${doc.title().take(60)})")
+            if (docCache.size > 32) docCache.clear()
+            docCache[url] = doc
+            doc
+        } catch (e: Exception) {
+            Log.e(TAG, "GET $url failed: ${e.message}")
+            null
+        }
     }
 
     /**
@@ -190,10 +201,17 @@ class IndojavProvider : MainAPI() {
         // Page 1: show all 6 requested homepage categories as rows.
         // Subsequent pages return empty to stop pagination (each category is a fixed set).
         if (page <= 1) {
-            val rows = homepageSources.map { src ->
-                val items = fetchCategoryPosts(src.url)
-                Log.d(TAG, "Homepage row '${src.title}' -> ${items.size} items")
-                HomePageList(src.title, items, false)
+            // Perf: fetch all 6 category pages CONCURRENTLY instead of 6 sequential GETs.
+            // Each source is independent; results re-assembled in original order.
+            val rows = coroutineScope {
+                val deferreds = homepageSources.map { src ->
+                    async {
+                        val items = fetchCategoryPosts(src.url)
+                        Log.d(TAG, "Homepage row '${src.title}' -> ${items.size} items")
+                        HomePageList(src.title, items, false)
+                    }
+                }
+                deferreds.map { it.await() }
             }
             val total = rows.sumOf { it.list.size }
             Log.d(TAG, "main page 1 -> ${rows.size} rows, $total new items")
@@ -303,19 +321,29 @@ class IndojavProvider : MainAPI() {
         // Route each server url through loadExtractor so registered extractors
         // (this plugin's VidaraExtractor + CloudStream built-ins for
         // streamtape.com / doodstream.com / ...) resolve it to a real stream.
-        var producedAny = false
-        usable.forEachIndexed { i, url ->
-            try {
-                loadExtractor(url, mainUrl, subtitleCallback) { link ->
-                    producedAny = true
-                    callback(link)
+        // Perf: resolve all servers CONCURRENTLY; each loadExtractor does its own
+        // network (Vidara POST /api/stream, streamtape botlink, doodstream...).
+        // Emitted links are collected thread-safely, deduped, then forwarded once.
+        val produced = java.util.concurrent.atomic.AtomicBoolean(false)
+        val emitted = java.util.concurrent.CopyOnWriteArrayList<ExtractorLink>()
+        coroutineScope {
+            val deferreds = usable.mapIndexed { i, url ->
+                async {
+                    try {
+                        loadExtractor(url, mainUrl, subtitleCallback) { link ->
+                            produced.set(true)
+                            emitted.add(link)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "extractor failed for SRV[$i] $url: ${e.message}")
+                    }
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "extractor failed for SRV[$i] $url: ${e.message}")
             }
+            deferreds.forEach { it.await() }
         }
 
-        return producedAny
+        emitted.distinctBy { it.url }.forEach { callback(it) }
+        return produced.get()
     }
 
     companion object {
