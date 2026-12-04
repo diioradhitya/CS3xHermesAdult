@@ -134,7 +134,15 @@ class IndojavProvider : MainAPI() {
         if (!seen.add(url)) return null
 
         return newMovieSearchResponse(title, url, TvType.NSFW) {
-            if (fullPoster.isNotBlank()) this.posterUrl = fullPoster
+            if (fullPoster.isNotBlank()) {
+                this.posterUrl = fullPoster
+                // Image hosts (wordpress.com / xtgem.com / dmm / blogger) return HTTP 403
+                // when CloudStream's image loader sends no Referer/UA; supply them.
+                this.posterHeaders = mapOf(
+                    "Referer" to "$mainUrl/",
+                    "User-Agent" to baseHeaders["User-Agent"].orEmpty()
+                )
+            }
         }
     }
 
