@@ -94,6 +94,10 @@ class IndojavProvider : MainAPI() {
     private fun normalizeServerUrl(u: String): String =
         u.replace("://doodstream.com/", "://playmogo.com/")
             .replace("://www.doodstream.com/", "://playmogo.com/")
+            // ISP blocks streamtape.com; alt domain streamtape.to (CloudStream StreamTapeTo
+            // family + our StreamTapeComExtractor) serves the same /e/<id> embed + get_video.
+            .replace("://streamtape.com/", "://streamtape.to/")
+            .replace("://www.streamtape.com/", "://streamtape.to/")
 
     /** Perf: cache fetched documents so load() + loadLinks() don't re-fetch the same URL. */
     private val docCache = java.util.concurrent.ConcurrentHashMap<String, org.jsoup.nodes.Document>()
