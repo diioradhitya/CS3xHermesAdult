@@ -318,5 +318,26 @@
     "url": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/IndojavProvider.cs3",
     "name": "IndojavProvider",
     "iconUrl": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgeY-vwwB19E43YjFAYSzSCEhgsDMwZqgmRoyWR8FfCERfN6cXeFwrwBNfWtMvAEH2AxANwpbuZ8mgogBWb_43sxGxI37Z4r1iua6ZzoRwWuDeQJbZBKSVahG8Adt4UEo4leS4y8C_lbWqbsFhhTzuofVmKdiZvpMbkBaYDD9qPpU5ifILSPL_DCO-Bijeh/s1600/Gemini_Generated_Image_w2besow2besow2be-1.png"
+  },
+  {
+    "fileHash": "sha256-16848IjXFS6R3isR3n3JLibDxiFhYkfyqsPGHgEF94A=",
+    "apiVersion": 1,
+    "repositoryUrl": "https://github.com/diioradhitya/CS3xHermesAdult",
+    "fileSize": 13549,
+    "status": 2,
+    "language": "id",
+    "authors": [
+      "Dio R"
+    ],
+    "tvTypes": [
+      "Movie",
+      "NSFW"
+    ],
+    "version": 1,
+    "internalName": "BokepinProvider",
+    "description": "Bokepin (bokepin.my) \u2014 Indonesian adult streaming",
+    "url": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/BokepinProvider.cs3",
+    "name": "BokepinProvider",
+    "iconUrl": "https://bokepin.my/favicon.ico"
   }
 ]
