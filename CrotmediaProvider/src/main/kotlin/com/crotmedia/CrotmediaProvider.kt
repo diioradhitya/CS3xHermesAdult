@@ -131,8 +131,9 @@ class CrotmediaProvider : MainAPI() {
         val title = doc.selectFirst("h1")?.text()?.trim()
             ?: doc.selectFirst("meta[property=og:title]")?.attr("content")?.substringBefore(" - ")?.trim()
             ?: "Crot Media Video"
-        val poster = doc.selectFirst("img.h-full.w-full.object-cover")?.attr("src")
-            ?: doc.selectFirst("img[src*='cdn.teknolur']")?.attr("src")
+        val poster = doc.selectFirst("img[src*='cdn.teknolur'][width=1280]")?.attr("src")
+            ?: doc.select("img[src*='cdn.teknolur']").firstOrNull()?.attr("src")
+            ?: doc.selectFirst("img.h-full.w-full.object-cover")?.attr("src")
             ?: doc.selectFirst("meta[property=og:image]")?.attr("content")
         val plot = doc.selectFirst("meta[property=og:description]")?.attr("content")
         val duration = doc.selectFirst("script")?.data()?.let { js ->
