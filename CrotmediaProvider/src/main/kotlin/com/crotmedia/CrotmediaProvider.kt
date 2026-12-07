@@ -131,9 +131,15 @@ class CrotmediaProvider : MainAPI() {
         val title = doc.selectFirst("h1")?.text()?.trim()
             ?: doc.selectFirst("meta[property=og:title]")?.attr("content")?.substringBefore(" - ")?.trim()
             ?: "Crot Media Video"
-        val poster = doc.selectFirst("img[src*='cdn.teknolur'][width=1280]")?.attr("src")
-            ?: doc.select("img[src*='cdn.teknolur']").firstOrNull()?.attr("src")
-            ?: doc.selectFirst("img.h-full.w-full.object-cover")?.attr("src")
+        // Pick the hero/main thumbnail: the cdn.teknolur image that is NOT a
+        // sidebar card (those are 384x216). Prefer eager/high-priority or large width.
+        val cdnImgs = doc.select("img[src*='cdn.teknolur']")
+        val poster = cdnImgs.firstOrNull { el ->
+            val w = el.attr("width").toIntOrNull() ?: 0
+            el.attr("loading") == "eager" || el.attr("fetchpriority") == "high" ||
+                el.attr("class").contains("object-cover") || w >= 1000
+        }?.attr("src")
+            ?: cdnImgs.firstOrNull()?.attr("src")
             ?: doc.selectFirst("meta[property=og:image]")?.attr("content")
         val plot = doc.selectFirst("meta[property=og:description]")?.attr("content")
         val duration = doc.selectFirst("script")?.data()?.let { js ->

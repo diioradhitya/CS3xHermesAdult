@@ -341,10 +341,10 @@
     "iconUrl": "https://bokepin.my/favicon.ico"
   },
   {
-    "fileHash": "sha256-3xdxqYxiOX+ozc0vfuJ0ldCiW8E5bh1hqre5sdcx7VY=",
+    "fileHash": "sha256-yD5loi1K04mdz/wqgkSYtAOKHvC/hxfT6k24Z6Xo8V8=",
     "apiVersion": 1,
     "repositoryUrl": "https://github.com/diioradhitya/CS3xHermesAdult",
-    "fileSize": 18780,
+    "fileSize": 19200,
     "status": 2,
     "language": "id",
     "authors": [
@@ -354,7 +354,7 @@
       "Movie",
       "NSFW"
     ],
-    "version": 3,
+    "version": 4,
     "internalName": "CrotmediaProvider",
     "description": "Crot Media (crotmedia.com) \u2014 Indonesian adult streaming",
     "url": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/CrotmediaProvider.cs3",
