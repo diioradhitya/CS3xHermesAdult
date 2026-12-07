@@ -339,5 +339,26 @@
     "url": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/BokepinProvider.cs3",
     "name": "BokepinProvider",
     "iconUrl": "https://bokepin.my/favicon.ico"
+  },
+  {
+    "fileHash": "sha256-OYS5cH1Yr/03LrrTyT3l8xhiEut0xlUkaNJPdxfBZPs=",
+    "apiVersion": 1,
+    "repositoryUrl": "https://github.com/diioradhitya/CS3xHermesAdult",
+    "fileSize": 18477,
+    "status": 2,
+    "language": "id",
+    "authors": [
+      "Dio R"
+    ],
+    "tvTypes": [
+      "Movie",
+      "NSFW"
+    ],
+    "version": 1,
+    "internalName": "CrotmediaProvider",
+    "description": "Crot Media (crotmedia.com) \u2014 Indonesian adult streaming",
+    "url": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/CrotmediaProvider.cs3",
+    "name": "CrotmediaProvider",
+    "iconUrl": "https://crotmedia.com/favicon.ico"
   }
 ]
