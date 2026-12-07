@@ -176,6 +176,9 @@ class CrotmediaProvider : MainAPI() {
                 if (u.isNotBlank()) mirrors.add(decodeUrl(u))
             }
             playerDoc.select("iframe").forEach { iframe ->
+                // iframe data-source carries the real mirror URL (bigdood proxy uses data-source, not src)
+                val ds = iframe.attr("data-source")
+                if (!ds.isNullOrBlank()) mirrors.add(decodeUrl(ds))
                 val src = iframe.attr("src")
                 if (src.isNotBlank() && !src.startsWith("about:")) mirrors.add(src)
             }
