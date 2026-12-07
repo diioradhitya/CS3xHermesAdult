@@ -131,7 +131,9 @@ class CrotmediaProvider : MainAPI() {
         val title = doc.selectFirst("h1")?.text()?.trim()
             ?: doc.selectFirst("meta[property=og:title]")?.attr("content")?.substringBefore(" - ")?.trim()
             ?: "Crot Media Video"
-        val poster = doc.selectFirst("meta[property=og:image]")?.attr("content")
+        val poster = doc.selectFirst("img.h-full.w-full.object-cover")?.attr("src")
+            ?: doc.selectFirst("img[src*='cdn.teknolur']")?.attr("src")
+            ?: doc.selectFirst("meta[property=og:image]")?.attr("content")
         val plot = doc.selectFirst("meta[property=og:description]")?.attr("content")
         val duration = doc.selectFirst("script")?.data()?.let { js ->
             Regex("embedUrl").find(js); null
@@ -148,8 +150,10 @@ class CrotmediaProvider : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        val doc = app.get(data).document
-        val embedUrl = Regex("""embedUrl\s*=\s*"([^"]+)"""").find(doc.toString())?.groupValues?.get(1)
+        val resp = app.get(data)
+        val raw = resp.text
+        val doc = resp.document
+        val embedUrl = Regex("""embedUrl\s*=\s*"([^"]+)"""").find(raw)?.groupValues?.get(1)
             ?.replace("\\/", "/")
         val playerUrl = embedUrl ?: doc.selectFirst("a[href*='bigdood']")?.attr("href")
         if (playerUrl.isNullOrBlank()) {
