@@ -201,7 +201,8 @@ class Bokep31Provider : MainAPI() {
                     when {
                         host.contains("mumu.watch") ->
                             MumuExtractor().getUrl(fixedUrl, data, subtitleCallback, wrap)
-                        host.contains("luluvdoo") || host.contains("lulustream") || host.contains("luluvdo") ->
+                        host.contains("luluvdoo") || host.contains("lulustream") || host.contains("luluvdo") ||
+                            host.contains("lplaygo") || host.contains("luluvd") || host.contains("lulustrea") ->
                             LuluStreamExtractor().getUrl(fixedUrl, data, subtitleCallback, wrap)
                         host.contains("bebasbokep") ->
                             BebasBokepExtractor().getUrl(fixedUrl, data, subtitleCallback, wrap)
