@@ -73,7 +73,11 @@ open class LuluStreamExtractor : ExtractorApi() {
             }
 
             if (generated.isNotEmpty()) {
-                generated.forEach(callback)
+                // generateM3u8 returns per-variant links AND re-adds the master
+                // (returnThis=true); drop the master duplicate when variants exist
+                // so we don't emit two identically-named sources for the same video.
+                val lean = generated.filterNot { it.url == master }
+                (lean.ifEmpty { generated }).forEach(callback)
             } else {
                 // Let ExoPlayer fetch the master itself if expanding it failed.
                 callback(
