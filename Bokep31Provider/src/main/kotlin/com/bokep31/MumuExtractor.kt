@@ -44,12 +44,17 @@ class MumuExtractor : ExtractorApi() {
 
             val streamUrl = master ?: fallback ?: return
 
-            M3u8Helper.generateM3u8(
+            val generated = M3u8Helper.generateM3u8(
                 name,
                 streamUrl,
                 referer = mainUrl,
                 headers = mapOf("Referer" to mainUrl)
-            ).forEach(callback)
+            )
+            // generateM3u8 returns per-variant links AND re-adds the master
+            // (returnThis=true); keep ONLY the master so ExoPlayer maps
+            // variants to tracks, no duplicate same-named sources.
+            val lean = generated.filter { it.url == streamUrl }
+            (lean.ifEmpty { generated }).forEach(callback)
         } catch (e: Exception) {
             e.printStackTrace()
         }
