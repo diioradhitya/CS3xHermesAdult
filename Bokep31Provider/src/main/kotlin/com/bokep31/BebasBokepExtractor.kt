@@ -81,12 +81,16 @@ open class BebasBokepExtractor : ExtractorApi() {
 
             Log.d(TAG, "master=$master")
             try {
-                M3u8Helper.generateM3u8(
+                val generated = M3u8Helper.generateM3u8(
                     name,
                     master,
                     referer = embedUrl,
                     headers = mapOf("Referer" to embedUrl, "Origin" to "https://bebasbokep.online")
-                ).forEach(callback)
+                )
+                // generateM3u8 returns per-variant + re-added master; keep ONLY
+                // master so ExoPlayer maps variants to tracks, no duplicate sources.
+                val lean = generated.filter { it.url == master }
+                (lean.ifEmpty { generated }).forEach(callback)
             } catch (e: Exception) {
                 Log.e(TAG, "generateM3u8 failed: ${e.message}")
                 callback(
