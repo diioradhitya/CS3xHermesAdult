@@ -132,8 +132,13 @@ class BokepinProvider : MainAPI() {
         val distinct = mirrors.map { it.trim() }.distinct()
         if (distinct.isEmpty()) return false
 
+        // Prioritize Vidara source first; keep other mirrors after, stable order.
+        val vidaraFirst = distinct.filter { it.contains("vidara", ignoreCase = true) }
+        val rest = distinct.filterNot { it.contains("vidara", ignoreCase = true) }
+        val ordered = vidaraFirst + rest
+
         var produced = false
-        distinct.forEach { url ->
+        ordered.forEach { url ->
             try {
                 loadExtractor(url, mainUrl, subtitleCallback) { link ->
                     produced = true
@@ -148,13 +153,27 @@ class BokepinProvider : MainAPI() {
 
     private fun decodeUrl(u: String): String {
         // data-url is sometimes URL-encoded (e.g. https%3A%2F%2F...)
+        val raw = u.trim()
+
+        // Bigdood wraps real mirrors in a proxy:
+        //   https://player.bigdood.asia/p/<url-encoded inner embed>
+        // Unwrap to the inner embed URL (firestream.to / vidara.so / peeplayer / ...).
+        val proxied = BIGDOOD_PROXY.find(raw)
+        if (proxied != null) {
+            val innerEncoded = proxied.groupValues[1]
+            val inner = try { java.net.URLDecoder.decode(innerEncoded, "UTF-8") } catch (e: Exception) { innerEncoded }
+            if (inner.startsWith("http")) return inner
+        }
+
         return try {
-            val decoded = java.net.URLDecoder.decode(u, "UTF-8")
-            if (decoded.startsWith("http")) decoded else u
-        } catch (e: Exception) { u }
+            val decoded = java.net.URLDecoder.decode(raw, "UTF-8")
+            if (decoded.startsWith("http")) decoded else raw
+        } catch (e: Exception) { raw }
     }
 
     companion object {
         private const val TAG = "Bokepin"
+        // matches https://player.bigdood.asia/p/<encoded inner URL>  (and play1/play2.*)
+        private val BIGDOOD_PROXY = Regex("""https?://[^/]*bigdood[^/]*/p/(.+)$""")
     }
 }
