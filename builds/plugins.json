@@ -360,5 +360,23 @@
     "url": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/CrotmediaProvider.cs3",
     "name": "CrotmediaProvider",
     "iconUrl": "https://crotmedia.com/favicon.ico"
+  },
+  {
+    "internalName": "LinkcoliProvider",
+    "name": "Linkcoli",
+    "version": 1,
+    "description": "",
+    "status": 2,
+    "authors": [
+      "Dio R"
+    ],
+    "language": "id",
+    "fileSize": 13269,
+    "fileHash": "sha256-BY5swGHGVEwqMjO5Vz/0MvpTf6vQtchqJa36y80hX8k=",
+    "iconUrl": "",
+    "tvTypes": [
+      "NSFW"
+    ],
+    "repositoryUrl": "https://raw.githubusercontent.com/diioradhitya/CS3xHermesAdult/main/builds/LinkcoliProvider.cs3"
   }
 ]
